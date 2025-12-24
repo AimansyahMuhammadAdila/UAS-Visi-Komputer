@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍎 Fruit Freshness Classifier</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🍎</span>
+                <h1>Fruit Freshness Classifier</h1>
+            </div>
+            <p class="subtitle">Upload a fruit image to detect if it's Fresh or Rotten using 3 different models</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Upload Section -->
+            <section class="upload-section">
+                <div class="upload-card">
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">📤</div>
+                        <h3>Drop your image here</h3>
+                        <p>or click to browse</p>
+                        <input type="file" id="fileInput" accept="image/*" hidden>
+                    </div>
+                    <div class="preview-container" id="previewContainer" style="display: none;">
+                        <img id="imagePreview" src="" alt="Preview">
+                        <button class="btn-remove" id="removeBtn">✕</button>
+                    </div>
+                    <button class="btn-analyze" id="analyzeBtn" disabled>
+                        <span class="btn-icon">🔍</span>
+                        Analyze Fruit
+                    </button>
+                </div>
+            </section>
+
+            <!-- Loading -->
+            <div class="loading" id="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Analyzing image with 3 models...</p>
+            </div>
+
+            <!-- Results Section -->
+            <section class="results-section" id="resultsSection" style="display: none;">
+                <div class="result-card">
+                    <!-- Fruit Header -->
+                    <div class="result-header">
+                        <div class="result-icon" id="resultIcon">🍎</div>
+                        <div class="result-info">
+                            <h2 id="fruitType">Apple</h2>
+                            <p class="disease-info">Disease Detected: <span id="diseaseValue">5%</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Models Comparison -->
+                    <h3 class="section-title">📊 Classification Results (3 Models)</h3>
+                    <div class="models-grid" id="modelsGrid">
+                        <!-- Model cards will be inserted here -->
+                    </div>
+
+                    <!-- Feature Extraction Method -->
+                    <h3 class="section-title">🔬 Feature Extraction Methods</h3>
+                    <div class="method-card">
+                        <table class="method-table">
+                            <thead>
+                                <tr>
+                                    <th>Model</th>
+                                    <th>Total Features</th>
+                                    <th>Color</th>
+                                    <th>Shape</th>
+                                    <th>Texture</th>
+                                    <th>Texture Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="methodTableBody">
+                                <!-- Will be populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Visualization -->
+                    <h3 class="section-title">🖼️ Image Processing Pipeline</h3>
+                    <div class="visualization-grid">
+                        <div class="viz-item">
+                            <h4>Original</h4>
+                            <img id="vizOriginal" src="" alt="Original">
+                        </div>
+                        <div class="viz-item">
+                            <h4>Background Removed</h4>
+                            <img id="vizBgRemoved" src="" alt="Background Removed">
+                        </div>
+                        <div class="viz-item">
+                            <h4>Disease Detection</h4>
+                            <img id="vizDisease" src="" alt="Disease Mask">
+                        </div>
+                        <div class="viz-item">
+                            <h4>Highlighted Areas</h4>
+                            <img id="vizOverlay" src="" alt="Overlay">
+                        </div>
+                    </div>
+
+                    <button class="btn-new" id="newAnalysisBtn">
+                        <span class="btn-icon">🔄</span>
+                        Analyze Another
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Kelompok 10 - Visi Komputer | Fruit Freshness Classification using SVM with GLCM Features</p>
+        </footer>
+    </div>
+
+    <script>
+        // Elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewContainer = document.getElementById('previewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const removeBtn = document.getElementById('removeBtn');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const resultsSection = document.getElementById('resultsSection');
+        const newAnalysisBtn = document.getElementById('newAnalysisBtn');
+
+        let selectedFile = null;
+
+        // Upload area click
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type.startsWith('image/')) {
+                handleFile(files[0]);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // Handle file selection
+        function handleFile(file) {
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                uploadArea.style.display = 'none';
+                previewContainer.style.display = 'block';
+                analyzeBtn.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Remove image
+        removeBtn.addEventListener('click', () => {
+            selectedFile = null;
+            imagePreview.src = '';
+            uploadArea.style.display = 'flex';
+            previewContainer.style.display = 'none';
+            analyzeBtn.disabled = true;
+            fileInput.value = '';
+        });
+
+        // Analyze button
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            loading.style.display = 'flex';
+            resultsSection.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayResults(data);
+                } else {
+                    alert(data.error || 'An error occurred');
+                }
+            } catch (error) {
+                alert('Failed to analyze image: ' + error.message);
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+
+        // Display results
+        function displayResults(data) {
+            const icons = {
+                'Apple': '🍎',
+                'Banana': '🍌',
+                'Strawberry': '🍓',
+                'Unknown': '🍇'
+            };
+            document.getElementById('resultIcon').textContent = icons[data.fruit_type] || '🍎';
+            document.getElementById('fruitType').textContent = data.fruit_type;
+            document.getElementById('diseaseValue').textContent = data.disease_percentage + '%';
+
+            // Display models
+            const modelsGrid = document.getElementById('modelsGrid');
+            modelsGrid.innerHTML = '';
+
+            data.models.forEach((model, index) => {
+                const isFresh = model.freshness === 'Fresh';
+                const cardHtml = `
+                    <div class="model-card ${isFresh ? 'fresh' : 'rotten'}">
+                        <div class="model-header">
+                            <h4>${model.name}</h4>
+                            <span class="feature-count">${model.features} features</span>
+                        </div>
+                        <div class="model-result">
+                            <span class="result-label ${isFresh ? 'fresh' : 'rotten'}">${model.freshness}</span>
+                        </div>
+                        <div class="model-confidence">
+                            <div class="confidence-label">Confidence: ${model.confidence}%</div>
+                            <div class="confidence-bar">
+                                <div class="confidence-fill" style="width: ${model.confidence}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                modelsGrid.innerHTML += cardHtml;
+            });
+
+            // Display method table
+            const tableBody = document.getElementById('methodTableBody');
+            tableBody.innerHTML = '';
+
+            data.models.forEach((model) => {
+                const rowHtml = `
+                    <tr>
+                        <td><strong>${model.name}</strong></td>
+                        <td class="highlight">${model.features}</td>
+                        <td>${model.feature_breakdown.color}</td>
+                        <td>${model.feature_breakdown.shape}</td>
+                        <td>${model.feature_breakdown.texture}</td>
+                        <td class="texture-detail">${model.texture_details}</td>
+                    </tr>
+                `;
+                tableBody.innerHTML += rowHtml;
+            });
+
+            // Set images
+            document.getElementById('vizOriginal').src = 'data:image/png;base64,' + data.images.original;
+            document.getElementById('vizBgRemoved').src = 'data:image/png;base64,' + data.images.bg_removed;
+            document.getElementById('vizDisease').src = 'data:image/png;base64,' + data.images.disease_mask;
+            document.getElementById('vizOverlay').src = 'data:image/png;base64,' + data.images.overlay;
+
+            // Show results
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // New analysis
+        newAnalysisBtn.addEventListener('click', () => {
+            selectedFile = null;
+            imagePreview.src = '';
+            uploadArea.style.display = 'flex';
+            previewContainer.style.display = 'none';
+            analyzeBtn.disabled = true;
+            fileInput.value = '';
+            resultsSection.style.display = 'none';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    </script>
+</body>
+
+</html>
